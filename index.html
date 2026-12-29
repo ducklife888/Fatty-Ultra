@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fatty Ultra</title>
+<meta name="claude:search" content="A personal two-screen weekly tracker for one phone. The first screen logs calories and protein against per-day limits from Sunday to Saturday. A gallery-style sideways swipe slides over to Swollio, a gym screen listing only training days as an accordion; the open day shows its exercises with barbell plate maths, target reps and tick-off sets. Dark cards over a custom background photo per screen; data stays in the browser.">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tangerine:wght@700&family=Erica+One&family=Source+Sans+3:wght@400;600;700&display=swap">
+
+<style>
+/* Two screens side by side on one non-scrolling page: seven day cards each, a script title, a centered footer. */
+:root{
+  color-scheme: dark;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg:#1c1c1f;
+  --row:rgba(128,128,128,.75);
+  --row-line:#3f3f42;
+  --row-we:rgba(191,191,191,.75);
+  --row-we-line:#70707a;
+  --today:#ff8c1a;
+  --today-tint:rgba(255,140,26,.2);
+  --ink:#ffffff;
+  --ink-dim:rgba(255,255,255,.78);
+  --badge:#0b0b0d;
+  --track:#4b4b4f;
+  --ok:#63d46e;
+  --over:#ff6354;
+  --pro:#4f9dfb;
+  --pro-hit:#7cc0ff;
+  --iron:#d9a441;
+  --panel:#232327;
+  --panel-line:#45454b;
+  --font-display:'Tangerine', 'Apple Chancery', cursive;
+  --font-ui:'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --shadow-text:0 2px 4px rgba(0,0,0,.75), 0 0 3px rgba(0,0,0,.55);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+img{max-width:100%}
+[hidden]{display:none !important}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:var(--font-ui); font-size:15px;
+  margin:0; display:flex; flex-direction:column;
+  padding-left:max(22px, env(safe-area-inset-left, 0px));
+  padding-right:max(22px, env(safe-area-inset-right, 0px));
+  padding-block:8px;
+  gap:9px; overflow-x:hidden;
+  -webkit-text-size-adjust:100%;
+}
+</style>
+</head>
+<body>
+
+<div class="bglayer" id="bglayer-food"></div>
+<div class="bglayer" id="bglayer-gym"></div>
+<style>
+.bglayer{position:fixed; inset:0; z-index:-1; background:var(--bg) center center / cover no-repeat;
+  transition:opacity .35s ease}
+#bglayer-gym{opacity:0}
+body.view-gym #bglayer-gym{opacity:1}
+</style>
+
+<header>
+  <h1 id="apptitle">Fatty Ultra</h1>
+  <div class="weeksum" id="weeksum"></div>
+  <button id="menubtn" type="button" aria-label="Menu" aria-expanded="false" aria-haspopup="true">
+    <svg width="19" height="19" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 6h16M3 11h16M3 16h16"></path>
+    </svg>
+  </button>
+  <div id="menu" role="menu" hidden>
+    <button class="menuitem" id="opengoals" type="button" role="menuitem">Set Calorie goals</button>
+    <button class="menuitem" id="opengym" type="button" role="menuitem">Set Exercise goals</button>
+    <button class="menuitem" id="openbg" type="button" role="menuitem">Set background</button>
+    <button class="menuitem" id="opendata" type="button" role="menuitem">Data</button>
+  </div>
+</header>
+<style>
+header{display:flex; align-items:center; gap:8px; position:relative; min-width:0}
+h1{
+  font-family:var(--font-display); font-weight:700;
+  font-size:2rem; line-height:.8; margin:0;
+  flex:0 1 auto; min-width:0; white-space:nowrap;
+  text-shadow:var(--shadow-text);
+}
+/* Swollio gets its own heavy face, sized to sit at the same visual height as the script title. */
+body.view-gym h1{
+  font-family:'Erica One', Impact, 'Arial Black', sans-serif; font-weight:400;
+  font-size:1.55rem; line-height:1; letter-spacing:.12em;
+}
+#apptitle{cursor:pointer; -webkit-tap-highlight-color:transparent; user-select:none}
+.weeksum{
+  margin-left:auto; flex:0 0 auto;
+  font-size:.8125rem; font-weight:700;
+  color:var(--ink); white-space:nowrap;
+  font-variant-numeric:tabular-nums; text-shadow:var(--shadow-text);
+}
+#menubtn{
+  flex:0 0 auto; width:1.6rem; height:1.6rem; padding:0;
+  display:grid; place-items:center;
+  color:var(--ink); background:transparent; border:0; cursor:pointer;
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));
+}
+#menubtn:focus-visible{outline:2px solid var(--today); outline-offset:2px; border-radius:6px}
+#menubtn svg{display:block}
+#menu{
+  position:absolute; top:calc(100% + 8px); right:0; z-index:20;
+  background:var(--panel); border:1px solid var(--panel-line); border-radius:10px;
+  padding:5px; min-width:12rem;
+  box-shadow:0 10px 28px rgba(0,0,0,.55);
+}
+.menuitem{
+  display:block; width:100%; text-align:left;
+  font-family:var(--font-ui); font-size:.9375rem;
+  color:var(--ink); background:transparent; border:0; border-radius:7px;
+  padding:10px 11px; cursor:pointer;
+}
+.menuitem:hover{background:rgba(255,255,255,.09)}
+.menuitem:focus-visible{outline:2px solid var(--today); outline-offset:-2px}
+</style>
+
+<div id="track">
+  <section class="screen" id="screen-food"><div class="list" id="list"></div></section>
+  <section class="screen" id="screen-gym"><div class="list" id="gymlist"></div></section>
+</div>
+<style>
+/* Gallery-style: the screen follows the finger, the other one slides in from whichever side opens up. */
+/* clip, not just hidden: a hidden box can still be scrolled sideways by scrollIntoView */
+#track{flex:1; min-height:0; position:relative; overflow:hidden; overflow:clip; touch-action:pan-y}
+.screen{position:absolute; inset:0; display:flex; flex-direction:column; will-change:transform}
+.screen.anim{transition:transform .34s cubic-bezier(.2,.75,.25,1)}
+#screen-gym{visibility:hidden; transform:translateX(100%)}
+.list{
+  flex:1; min-height:0; display:flex; flex-direction:column;
+  justify-content:space-between; gap:6px;
+  overflow-y:auto; overscroll-behavior:contain;
+}
+.row{
+  flex:0 0 auto; overflow:hidden;
+  background:var(--row); border:2px solid var(--row-line); border-radius:12px;
+  display:grid;
+  grid-template-columns:2.5rem minmax(0,1fr) 3.1rem auto;
+  align-items:center; gap:5px 0;
+  padding:5px 12px 6px;
+  opacity:.75;
+}
+.row.is-weekend{background:var(--row-we); border-color:var(--row-we-line)}
+.row.is-today{
+  opacity:1;
+  border-width:5px; border-color:var(--today);
+  padding:2px 9px 3px;
+  background-image:linear-gradient(var(--today-tint), var(--today-tint));
+}
+.dayname{
+  background:var(--badge); color:var(--ink);
+  border-radius:7px; padding:5px 2px;
+  font-size:.8125rem; font-weight:700; text-transform:uppercase;
+  text-align:center; letter-spacing:.02em;
+}
+</style>
+
+<footer>
+  <button class="act" id="reset" type="button">Reset Week</button>
+  <button class="act side right" id="toggleprotein" type="button" aria-pressed="true" aria-label="Protein tracking" title="Protein tracking">&#127830;</button>
+</footer>
+<style>
+footer{position:relative; display:flex; align-items:center; justify-content:center; gap:8px}
+button.act{
+  font-family:var(--font-ui); font-size:.875rem;
+  color:var(--ink); background:rgba(0,0,0,.45);
+  border:1px solid rgba(255,255,255,.35); border-radius:8px;
+  padding:6px 18px; cursor:pointer; text-shadow:var(--shadow-text);
+}
+button.act:hover{border-color:var(--today)}
+button.act:focus-visible{outline:2px solid var(--today); outline-offset:2px}
+button.act.primary{background:var(--today); border-color:var(--today); color:#1a1004; text-shadow:none; font-weight:700}
+button.act.side{position:absolute; left:0; padding:6px 10px; font-size:.8125rem; white-space:nowrap}
+button.act.side.right{left:auto; right:0; font-size:1rem; line-height:1.2; padding:5px 11px;
+  transition:opacity .3s ease, filter .3s ease}
+#toggleprotein[aria-pressed="false"]{opacity:.45; filter:grayscale(1)}
+body.view-gym #toggleprotein{opacity:0; pointer-events:none}
+/* Swollio has no reset of its own; the footer keeps its height so the screens don't jump while sliding. */
+#reset{transition:opacity .3s ease, visibility .3s}
+body.view-gym #reset{opacity:0; visibility:hidden}
+#reset.armed{background:var(--over); border-color:var(--over); color:#2a0b07; text-shadow:none; font-weight:700}
+</style>
+
+<!-- ===== food screen bits ===== -->
+<style>
+.add{
+  width:auto; min-width:0; text-align:center; margin-left:8px;
+  font-family:var(--font-ui); font-size:.875rem;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink); background:rgba(255,255,255,.16);
+  border:1px solid rgba(255,255,255,.4); border-radius:7px;
+  padding:6px 4px;
+}
+.add::placeholder{color:var(--ink-dim)}
+.add:focus{outline:none; background:rgba(255,255,255,.26)}
+.add.pro{border-color:rgba(130,190,255,.65); font-size:.8125rem}
+.add.pro:focus{background:rgba(120,185,255,.3)}
+
+/* Protein off: the field and its bar slide out while their track closes, so nothing snaps. */
+.add.pro, .bar.pro{
+  transition:opacity .3s ease,
+             transform .35s cubic-bezier(.3,.7,.3,1),
+             margin .35s cubic-bezier(.3,.7,.3,1),
+             padding .35s cubic-bezier(.3,.7,.3,1),
+             border-width .35s cubic-bezier(.3,.7,.3,1);
+}
+.row, .bars{transition:grid-template-columns .35s cubic-bezier(.3,.7,.3,1)}
+body.protein-out .add.pro,
+body.protein-out .bar.pro{
+  opacity:0; transform:translateX(14px); pointer-events:none;
+  margin-left:0; padding-left:0; padding-right:0;
+  border-left-width:0; border-right-width:0;
+}
+body.protein-out #screen-food .row{grid-template-columns:2.5rem minmax(0,1fr) 0rem auto}
+body.protein-out #screen-food .bars{grid-template-columns:1fr 0fr}
+body.protein-off .add.pro,
+body.protein-off .bar.pro{visibility:hidden}
+
+.bubble{
+  display:flex; flex-direction:column; align-items:flex-end; gap:0;
+  background:transparent; border:0; padding:2px 2px 2px 0; margin-left:8px;
+  cursor:pointer; text-align:right;
+  font-family:var(--font-ui); font-variant-numeric:tabular-nums;
+}
+.bubble:focus-visible{outline:2px solid var(--today); outline-offset:2px; border-radius:6px}
+.bubble .big{font-size:1.0625rem; font-weight:700; line-height:1.05; color:var(--ok); transition:color .3s ease}
+.bubble .big.pop{animation:pop .7s cubic-bezier(.25,.8,.3,1)}
+@keyframes pop{0%{transform:scale(1)} 35%{transform:scale(1.22)} 100%{transform:scale(1)}}
+.bubble .of{font-size:.75rem; color:var(--ink); line-height:1.2; text-shadow:var(--shadow-text)}
+.row.is-over .bubble .big{color:var(--over)}
+
+.bars{grid-column:1/-1; display:grid; grid-template-columns:1.7fr 1fr; gap:0}
+.bar{position:relative; height:.75rem; background:var(--track); border-radius:6px; overflow:hidden}
+.bar.pro{margin-left:6px}
+.bar i{
+  position:absolute; top:0; left:0; bottom:0; width:0;
+  background:var(--ok); transition:width 1.2s cubic-bezier(.42,.02,.22,1), background-color .5s ease;
+}
+.row.is-over .bar.kcal i{background:var(--over)}
+.bar.pro i{background:var(--pro)}
+.row.is-swole .bar.pro i{background:var(--pro-hit)}
+.bar b{
+  position:absolute; inset:0; padding:0 6px;
+  font-family:var(--font-ui); font-size:.625rem; font-weight:700;
+  font-variant-numeric:tabular-nums; color:var(--ink); opacity:.85;
+  text-align:center; line-height:.75rem;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  text-shadow:0 1px 2px rgba(0,0,0,.9), 1px 0 1px rgba(0,0,0,.7), -1px 0 1px rgba(0,0,0,.7), 0 -1px 1px rgba(0,0,0,.7);
+  transition:opacity .5s ease;
+}
+.bar .marquee{opacity:0; padding:0; display:flex; align-items:center; letter-spacing:.08em; text-overflow:clip}
+.bar .marquee span{flex:0 0 auto; white-space:nowrap; animation:slide 7s linear infinite}
+.bar .hit{opacity:0; letter-spacing:.06em}
+.row.is-over .bar.kcal .nums{opacity:0}
+.row.is-over .bar.kcal .marquee{opacity:1}
+.row.is-swole .bar.pro .nums{opacity:0}
+.row.is-swole .bar.pro .hit{opacity:1}
+@keyframes slide{from{transform:translateX(-100%)} to{transform:translateX(0)}}
+
+.entries{grid-column:1/-1; display:flex; flex-wrap:wrap; gap:5px; padding-top:1px}
+.chip{
+  display:inline-flex; align-items:center; gap:5px;
+  font-family:var(--font-ui); font-size:.8125rem; font-variant-numeric:tabular-nums;
+  background:var(--badge); color:var(--ink);
+  border:1px solid rgba(255,255,255,.25); border-radius:999px;
+  padding:3px 5px 3px 10px; cursor:pointer;
+}
+.chip.pro{border-color:rgba(130,190,255,.6)}
+.chip span{color:var(--ink-dim); font-size:.9375rem; line-height:1; padding:0 2px}
+.chip:hover span, .chip:focus-visible span{color:var(--over)}
+.entries .none{font-size:.8125rem; color:var(--ink); text-shadow:var(--shadow-text)}
+</style>
+
+<!-- ===== gym screen bits ===== -->
+<style>
+#gymlist{justify-content:flex-start; gap:8px}
+.gymempty{
+  margin:auto; text-align:center;
+  font-size:1rem; font-weight:700; color:var(--ink-dim); text-shadow:var(--shadow-text);
+}
+.gday{flex:0 0 auto; display:flex; flex-direction:column}
+.ghead{
+  position:relative; width:100%; flex:0 0 auto;
+  font-family:var(--font-ui); font-size:1.65rem; line-height:1.05; font-weight:700; letter-spacing:.08em; text-transform:uppercase;
+  color:var(--ink); background:var(--badge);
+  border:0; border-radius:14px;
+  padding:9px 44px; text-align:center; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+/* no tap highlight on the day bars or the add button — the open list says which day is open */
+.ghead:focus, .ghead:focus-visible, .addex:focus, .addex:focus-visible{outline:none}
+.chev{
+  position:absolute; right:16px; top:50%; display:grid; place-items:center;
+  transform:translateY(-50%); transition:transform .25s cubic-bezier(.3,.7,.3,1);
+}
+.gday.open .chev{transform:translateY(-50%) rotate(90deg)}
+/* the open day is as tall as its exercises; the whole list scrolls if they overflow */
+.gbody{display:flex; flex-direction:column; gap:8px}
+.gbody > .exlist{margin-top:8px}
+.gbody.anim{overflow:hidden; transition:height .28s cubic-bezier(.3,.7,.3,1), opacity .22s ease}
+</style>
+
+<!-- ===== sheets ===== -->
+<div id="sheet-goals" class="sheet" hidden>
+  <div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="goalstitle">
+    <h2 id="goalstitle">Set Calorie goals</h2>
+    <div class="fieldhead">Calories for each day:</div>
+    <div id="goalgrid"></div>
+    <div class="prorow">
+      <label for="progoal">Daily protein (g):</label>
+      <input id="progoal" type="text" inputmode="numeric" aria-label="Daily protein goal in grams">
+    </div>
+    <div class="sheetrow">
+      <button class="act primary" id="goalsave" type="button">Save</button>
+      <button class="act" data-close type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-gym" class="sheet" hidden>
+  <div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="gymtitle">
+    <h2 id="gymtitle">Set Exercise goals</h2>
+    <div class="fieldhead">Exercise days:</div>
+    <div id="daysgrid"></div>
+    <div class="prorow">
+      <label for="bar1h">1H bar weight (kg):</label>
+      <input id="bar1h" type="text" inputmode="decimal" aria-label="One-handed bar weight in kilograms">
+    </div>
+    <div class="prorow">
+      <label for="bar2h">2H bar weight (kg):</label>
+      <input id="bar2h" type="text" inputmode="decimal" aria-label="Two-handed barbell weight in kilograms">
+    </div>
+    <div class="sheetrow">
+      <button class="act primary" id="gymsave" type="button">Save</button>
+      <button class="act" data-close type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-bg" class="sheet" hidden>
+  <div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="bgtitle">
+    <h2 id="bgtitle">Set background</h2>
+    <p class="hint">Image or GIF.</p>
+
+    <div class="bgslot">
+      <div class="bglabel">Fatty Ultra</div>
+      <div id="bgpreview-food" class="bgpreview" role="img" aria-label="Fatty background preview"></div>
+      <input id="bgfile-food" type="file" accept="image/*" aria-label="Pick an image for Fatty">
+      <label class="checkrow"><input type="checkbox" class="samebg" data-from="food"> Use same background for both</label>
+      <button class="act" data-clear="food" type="button">Clear</button>
+    </div>
+
+    <div class="bgslot">
+      <div class="bglabel">Swollio</div>
+      <div id="bgpreview-gym" class="bgpreview" role="img" aria-label="Swollio background preview"></div>
+      <input id="bgfile-gym" type="file" accept="image/*" aria-label="Pick an image for Swollio">
+      <label class="checkrow"><input type="checkbox" class="samebg" data-from="gym"> Use same background for both</label>
+      <button class="act" data-clear="gym" type="button">Clear</button>
+    </div>
+
+    <div class="sheetrow">
+      <button class="act" data-close type="button">Close</button>
+      <span class="hint" id="bghint" style="margin:0"></span>
+    </div>
+  </div>
+</div>
+
+<div id="sheet-data" class="sheet" hidden>
+  <div class="sheetcard" role="dialog" aria-modal="true" aria-labelledby="datatitle">
+    <h2 id="datatitle">Data</h2>
+    <div class="barpick" id="datascope" role="group" aria-label="Which data">
+      <button class="barbtn" type="button" data-scope="both" aria-pressed="true">Both</button>
+      <button class="barbtn" type="button" data-scope="food" aria-pressed="false">Fatty</button>
+      <button class="barbtn" type="button" data-scope="gym" aria-pressed="false">Swollio</button>
+    </div>
+    <p class="hint" style="margin:0">Copy takes the chosen part. Load replaces only the chosen part.</p>
+    <textarea id="datatext" spellcheck="false" aria-label="Data as JSON"></textarea>
+    <div class="sheetrow">
+      <button class="act" id="copy" type="button">Copy</button>
+      <button class="act" id="load" type="button">Load from text</button>
+      <button class="act" data-close type="button">Close</button>
+      <span class="hint" id="datahint" style="margin:0"></span>
+    </div>
+  </div>
+</div>
+
+
+<style>
+.sheet{
+  position:fixed; inset:0; z-index:40;
+  display:grid; place-items:center;
+  background:rgba(6,6,8,.6);
+  padding:max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+}
+.sheetcard{
+  width:100%; max-width:26rem; max-height:88vh; overflow-y:auto;
+  background:var(--panel); border:1px solid var(--panel-line); border-radius:14px;
+  padding:16px; display:flex; flex-direction:column; gap:12px;
+  box-shadow:0 18px 48px rgba(0,0,0,.6);
+}
+.sheetcard h2{font-size:1.125rem; font-weight:700; margin:0}
+.hint{font-size:.8125rem; color:var(--ink-dim); margin:-6px 0 0}
+.sheetrow{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+
+#goalgrid{display:grid; grid-template-columns:repeat(auto-fit, minmax(7rem,1fr)); gap:8px}
+.goal{display:flex; align-items:center; gap:7px}
+.goal label{font-size:.9375rem; font-weight:700; color:var(--ink-dim); width:1.9rem; flex:0 0 auto; text-transform:uppercase}
+.goal input, #datatext, input[type="file"], #progoal, #bar1h, #bar2h, .exname{
+  font-family:var(--font-ui); color:var(--ink);
+  background:#15151a; border:1px solid var(--panel-line); border-radius:8px;
+}
+.goal input{width:100%; min-width:0; font-size:.9375rem; font-variant-numeric:tabular-nums; padding:8px}
+.goal input:focus, #datatext:focus, #progoal:focus, #bar1h:focus, #bar2h:focus, .exname:focus{
+  outline:2px solid var(--today); outline-offset:1px}
+#datatext{width:100%; height:5.5rem; resize:vertical; font-size:.75rem; padding:8px}
+input[type="file"]{width:100%; font-size:.8125rem; padding:8px}
+.prorow{display:flex; align-items:center; gap:8px; border-top:1px solid var(--panel-line); padding-top:12px}
+.prorow label{font-size:.9375rem; font-weight:700; color:var(--pro-hit); flex:1 1 auto}
+#progoal, #bar1h, #bar2h{width:6rem; flex:0 0 auto; font-size:.9375rem; font-variant-numeric:tabular-nums; padding:8px}
+#sheet-gym .prorow label{color:var(--iron)}
+
+/* exercise-day picker */
+.fieldhead{font-size:.9375rem; font-weight:700; color:var(--ink); margin-bottom:-4px}
+/* same 3 + 3 + 1 grid as the calorie limits */
+#daysgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.daychip{
+  font-family:var(--font-ui); font-size:.875rem; font-weight:700; text-transform:uppercase;
+  color:var(--ink-dim); background:#15151a;
+  border:1px solid var(--panel-line); border-radius:8px;
+  padding:8px 10px; cursor:pointer; min-width:2.6rem;
+}
+.daychip[aria-pressed="true"]{background:var(--iron); border-color:var(--iron); color:#1a1204}
+/* all seven fit on one line; with fewer days they stay chip-sized instead of stretching */
+.exdays{display:flex; flex-wrap:nowrap; gap:5px}
+.exdays .daychip{flex:1 1 0; min-width:0; max-width:3.2rem; padding:6px 0; font-size:.8125rem; text-align:center}
+.daychip.last{cursor:default}
+.extag{
+  flex:0 0 auto; font-size:.625rem; font-weight:700; letter-spacing:.02em; text-transform:uppercase;
+  color:var(--ink); background:rgba(0,0,0,.38); border-radius:999px; padding:2px 6px; text-shadow:none;
+}
+
+/* background slots */
+.bgslot{display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--panel-line); padding-top:12px}
+.bglabel{font-size:.9375rem; font-weight:700; color:var(--ink)}
+.bgpreview{width:100%; height:6rem; border-radius:10px; border:1px solid var(--panel-line);
+  background:#15151a center center / cover no-repeat}
+.checkrow{display:flex; align-items:center; gap:8px; font-size:.8125rem; color:var(--ink-dim); cursor:pointer}
+.checkrow input{width:1.05rem; height:1.05rem; accent-color:var(--today)}
+.bgslot .act{align-self:flex-start; padding:5px 12px; font-size:.8125rem}
+
+/* open day: tools, exercise list, cards */
+.daysum{margin-right:auto; font-size:.8125rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--iron)}
+.iconbtn{
+  flex:0 0 auto; min-width:2rem; height:2rem; padding:0 8px;
+  display:grid; place-items:center; font-size:1.125rem; line-height:1;
+  color:var(--ink); background:rgba(0,0,0,.45);
+  border:1px solid rgba(255,255,255,.3); border-radius:8px; cursor:pointer;
+}
+.iconbtn[aria-pressed="true"]{background:var(--today); border-color:var(--today); color:#1a1004}
+.exlist{display:flex; flex-direction:column; gap:6px}
+.addex{flex:0 0 auto}
+.exempty{font-size:.875rem; color:var(--ink); text-align:center; padding:18px 0; text-shadow:var(--shadow-text)}
+
+.ex{
+  flex:0 0 auto;
+  background:var(--row); border:2px solid var(--row-line);
+  border-radius:12px; padding:7px 12px; display:flex; flex-direction:column; gap:5px;
+}
+.ex .exhead, .ex .exmeta, .ex .nl, .ex .edittoggle{text-shadow:var(--shadow-text)}
+.ex.full{border-color:var(--ok); background-image:linear-gradient(rgba(99,212,110,.22), rgba(99,212,110,.22))}
+.exhead{display:flex; align-items:center; gap:8px; min-height:1.5rem}
+.extitle{flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; font-size:1rem; font-weight:700}
+.extitle .ttext{display:inline-block; white-space:nowrap; will-change:transform}
+.exload{flex:0 0 auto; font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; color:var(--iron); white-space:nowrap}
+.exmeta{display:flex; align-items:center; gap:8px}
+.extarget{font-size:.875rem; font-weight:600; color:var(--ink-dim); font-variant-numeric:tabular-nums; white-space:nowrap}
+.extarget b{font-size:1.3rem; font-weight:700; color:var(--ink); margin:0 1px; line-height:1}
+.extarget.hit{font-weight:700; color:var(--ok)}
+.exreps{font-size:.8125rem; color:var(--ink); font-variant-numeric:tabular-nums}
+.dots{display:flex; gap:7px; margin-left:auto; flex-wrap:wrap; justify-content:flex-end}
+.dot{
+  width:1.5rem; height:1.5rem; border-radius:999px; padding:0; cursor:pointer;
+  background:rgba(255,255,255,.1); border:2px solid rgba(255,255,255,.45);
+  font-size:.75rem; font-weight:700; color:transparent;
+  transition:background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.dot.on{background:var(--ok); border-color:var(--ok); color:#07240d}
+.dot.on::after{content:"\2713"; color:#07240d; font-size:.875rem}
+.exhint{
+  font-size:.75rem; font-weight:700; color:var(--ok);
+  background:rgba(99,212,110,.16); border-radius:7px; padding:5px 8px;
+}
+.exedit{display:flex; flex-direction:column; gap:8px; border-top:1px solid rgba(255,255,255,.18); padding-top:8px}
+.exname{width:100%; font-size:.9375rem; padding:7px 8px}
+.barpick{display:flex; gap:6px}
+.barbtn{
+  flex:1 1 0; font-family:var(--font-ui); font-size:.8125rem; font-weight:700;
+  color:var(--ink-dim); background:#15151a; border:1px solid var(--panel-line);
+  border-radius:8px; padding:7px; cursor:pointer;
+}
+.barbtn[aria-pressed="true"]{background:var(--iron); border-color:var(--iron); color:#1a1204}
+.barbtn, .step, .dot, .edittoggle, .daychip{-webkit-tap-highlight-color:transparent}
+.barbtn:focus, .step:focus, .dot:focus, .edittoggle:focus, .daychip:focus{outline:none}
+.plates{display:grid; grid-template-columns:1fr 1fr; gap:8px 12px}
+.platerow{display:flex; align-items:center; gap:6px; min-width:0}
+.platebox{
+  flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:center;
+  background:#15151a; border:1px solid var(--panel-line); border-radius:8px; padding:4px 2px;
+}
+.platebox .pl{font-size:.6875rem; color:var(--ink-dim); font-weight:700}
+.platebox .pn{font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.2}
+.step{
+  flex:0 0 auto; width:1.9rem; height:1.9rem; padding:0; border-radius:8px; cursor:pointer;
+  font-size:1.0625rem; font-weight:700; line-height:1;
+  color:var(--ink); background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.3);
+}
+.numrow{display:flex; align-items:center; gap:8px}
+.numrow .nl{font-size:.8125rem; color:var(--ink-dim); flex:1 1 auto}
+.numrow .pr{display:flex; align-items:center; gap:4px}
+.numrow .pn{min-width:1.6rem; text-align:center; font-weight:700; font-variant-numeric:tabular-nums}
+.grip{
+  flex:0 0 auto; width:30px; height:1.6rem; margin-left:-9px; padding:0 0 0 7px;
+  display:grid; place-items:center start; cursor:grab;
+  color:var(--ink-dim); background:transparent; border:0;
+  touch-action:none; -webkit-tap-highlight-color:transparent;
+}
+.ex.dragging{position:relative; z-index:5; background-color:#6b6b6f; box-shadow:0 14px 30px rgba(0,0,0,.55); cursor:grabbing}
+.ex.shifting{transition:transform .18s cubic-bezier(.3,.7,.3,1)}
+.edittoggle{
+  flex:0 0 auto; align-self:center; display:inline-flex; align-items:center; gap:6px;
+  font-family:var(--font-ui); font-size:.8125rem; font-weight:700;
+  color:var(--ink-dim); background:transparent; border:0; padding:2px 0; cursor:pointer;
+}
+.edittoggle .tchev{display:grid; transform:rotate(90deg); transition:transform .2s ease}
+.edittoggle[aria-expanded="true"] .tchev{transform:rotate(-90deg)}
+.edittoggle .tchev svg{width:11px; height:11px}
+.delbtn{
+  align-self:center; font-family:var(--font-ui); font-size:.8125rem; font-weight:700;
+  color:var(--over); background:rgba(0,0,0,.45); border:1px solid rgba(255,99,84,.55);
+  border-radius:8px; padding:6px 12px; cursor:pointer;
+}
+.delbtn.armed{background:var(--over); color:#2a0b07; border-color:var(--over)}
+.edfoot{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.donebtn{
+  font-family:var(--font-ui); font-size:.8125rem; font-weight:700;
+  color:#07240d; background:var(--ok); border:1px solid var(--ok);
+  border-radius:8px; padding:6px 22px; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.ex{cursor:pointer; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none}
+.ex .exname{-webkit-user-select:text; user-select:text; cursor:text}
+</style>
+
+<script>
+/* ---------- shared ---------- */
+const DAYS = ['Ne','Po','Út','St','Čt','Pá','So'];
+const LONGDAYS = ['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'];
+const WEEKEND = [0,6];
+const FAT_TEXT = 'FAT! '.repeat(14);
+const PLATES = [1.25, 2.5, 5, 20];
+const DEFAULT_LIMITS = [1900,1900,1900,1900,1900,2300,2200];
+const DEFAULT_PROTEIN_GOAL = 120;
+const KEY = 'fatty-ultra-v1';
+const BG_KEY = 'fatty-ultra-bg-food-v1';
+const BG_KEY_GYM = 'fatty-ultra-bg-gym-v1';
+const BG_SAME_KEY = 'fatty-ultra-bg-same-v1';
+const BG_MAX_CHARS = 2000000; /* ~1.5 MB of image once base64-encoded */
+
+function blankWeek(){ return [[],[],[],[],[],[],[]]; }
+
+let state = {
+  limits: DEFAULT_LIMITS.slice(),
+  entries: blankWeek(),
+  proteinGoal: DEFAULT_PROTEIN_GOAL,
+  protein: blankWeek(),
+  showProtein: true,
+  gym: {
+    days: [false,true,false,true,false,true,false],
+    bar1h: 2.5,
+    bar2h: 20,
+    ex: blankWeek()
+  }
+};
+let open = new Set();
+let today = new Date().getDay();
+let view = 'food';
+let dayOpen = null;
+
+const sevenLists = a => Array.isArray(a) && a.length === 7
+  ? a.map(x => Array.isArray(x) ? x.map(Number).filter(Number.isFinite) : [])
+  : null;
+
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function cleanExercise(raw){
+  const o = raw && typeof raw === 'object' ? raw : {};
+  const counts = Array.isArray(o.c) ? o.c : [];
+  return {
+    id: typeof o.id === 'string' && o.id ? o.id : newId(),
+    n: typeof o.n === 'string' ? o.n : 'Exercise',
+    bar: ['none','1h','dual'].includes(o.bar) ? o.bar : '2h',
+    c: PLATES.map((_, i) => Math.max(0, Math.round(+counts[i] || 0))),
+    reps: Math.min(99, Math.max(1, Math.round(+o.reps || 8))),
+    sets: Math.min(5, Math.max(1, Math.round(+o.sets || 3))),
+    done: Math.max(0, Math.round(+o.done || 0))
+  };
+}
+function cleanGym(raw){
+  const g = raw && typeof raw === 'object' ? raw : {};
+  return {
+    days: Array.isArray(g.days) && g.days.length === 7
+      ? g.days.map(Boolean) : state.gym.days.slice(),
+    bar1h: Number.isFinite(+g.bar1h) ? Math.max(0, +g.bar1h) : 2.5,
+    bar2h: Number.isFinite(+g.bar2h) ? Math.max(0, +g.bar2h) : 20,
+    ex: linkWeek(g.ex)
+  };
+}
+/* Saved data repeats a linked exercise on each of its days; loading turns every repeat of
+   an id back into one shared exercise, so a tick or a new weight shows on all its days. */
+function linkWeek(raw){
+  if(!Array.isArray(raw) || raw.length !== 7) return blankWeek();
+  const byId = {};
+  return raw.map(list => {
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach(r => {
+      const id = r && typeof r.id === 'string' ? r.id : null;
+      let ex = id ? byId[id] : null;
+      if(!ex){ ex = cleanExercise(r); byId[ex.id] = ex; }
+      if(!out.includes(ex)) out.push(ex);
+    });
+    return out;
+  });
+}
+/* the training days an exercise appears on */
+const daysOf = ex => DAYS.map((_, d) => d).filter(d => state.gym.days[d] && state.gym.ex[d].includes(ex));
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    if(Array.isArray(d.limits) && d.limits.length === 7){
+      state.limits = d.limits.map((n,i) => Number.isFinite(+n) ? Math.max(0, Math.round(+n)) : DEFAULT_LIMITS[i]);
+    }
+    const e = sevenLists(d.entries); if(e) state.entries = e;
+    const p = sevenLists(d.protein); if(p) state.protein = p;
+    if(Number.isFinite(+d.proteinGoal)) state.proteinGoal = Math.max(0, Math.round(+d.proteinGoal));
+    if(typeof d.showProtein === 'boolean') state.showProtein = d.showProtein;
+    if(d.gym) state.gym = cleanGym(d.gym);
+  }catch(e){/* no stored data, or storage unavailable */}
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+}
+
+/* Adds up every number in the text, any separator: "350 120", "200+150", "80, 40 90", "500-80". */
+function parseAmount(str){
+  const m = String(str).match(/-?\d+/g);
+  if(!m) return null;
+  return m.reduce((a,b)=>a+parseInt(b,10),0);
+}
+/* Bar weights can be 2.5, so this one keeps the decimals. */
+function parseWeight(str){
+  const v = parseFloat(String(str).replace(',','.').replace(/[^\d.-]/g,''));
+  return Number.isFinite(v) ? v : null;
+}
+const kg = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+
+const sum = list => list.reduce((a,b)=>a+b,0);
+const eaten = i => sum(state.entries[i]);
+const protein = i => sum(state.protein[i]);
+
+const barWeight = ex => ex.bar === 'none' ? 0 : ex.bar === '2h' ? state.gym.bar2h : state.gym.bar1h;
+const perSide = ex => PLATES.reduce((a,p,i)=>a + p * ex.c[i], 0);
+/* Dual 1H = two identically loaded dumbbells, so the whole thing counts twice. */
+/* None = plates held as they are (one plate on the chest): no bar, nothing doubled. */
+const exTotal = ex => ex.bar === 'none'
+  ? perSide(ex)
+  : (barWeight(ex) + 2 * perSide(ex)) * (ex.bar === 'dual' ? 2 : 1);
+const daySets = i => state.gym.ex[i].reduce((a,ex)=>a + ex.sets, 0);
+const dayDone = i => state.gym.ex[i].reduce((a,ex)=>a + Math.min(ex.done, ex.sets), 0);
+
+/* ---------- counting animation (food screen) ---------- */
+const shown = new Array(7).fill(null);
+const frames = new Array(7).fill(null);
+function climbDuration(from, to){
+  if(from === null || from === to) return 0;
+  return Math.min(5000, 700 + Math.abs(to - from) * 3);
+}
+function showNumber(el, i, to, dur){
+  const from = shown[i];
+  shown[i] = to;
+  if(frames[i]) cancelAnimationFrame(frames[i]);
+  if(!dur){ el.textContent = to; return; }
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+  const start = performance.now();
+  const step = now=>{
+    const p = Math.min(1, (now - start) / dur);
+    const ease = p * p * (3 - 2 * p);
+    el.textContent = Math.round(from + (to - from) * ease);
+    if(p < 1) frames[i] = requestAnimationFrame(step);
+    else { el.textContent = to; frames[i] = null; }
+  };
+  frames[i] = requestAnimationFrame(step);
+}
+
+/* ---------- food screen ---------- */
+function buildFood(){
+  const list = document.getElementById('list');
+  list.textContent = '';
+  DAYS.forEach((name,i)=>{
+    const row = document.createElement('div');
+    row.className = 'row' + (WEEKEND.includes(i) ? ' is-weekend' : '') + (i === today ? ' is-today' : '');
+    row.dataset.day = i;
+    row.innerHTML =
+      '<div class="dayname">'+name+'</div>'+
+      '<input class="add" id="add-'+i+'" type="text" enterkeyhint="done" placeholder="+ Kcal" aria-label="Add calories '+name+'">'+
+      '<input class="add pro" id="pro-'+i+'" type="text" enterkeyhint="done" placeholder="+ &#127830;" aria-label="Add protein in grams '+name+'">'+
+      '<button class="bubble" id="bub-'+i+'" type="button" aria-label="Show entries '+name+'">'+
+        '<span class="big"></span><span class="of"></span>'+
+      '</button>'+
+      '<div class="bars">'+
+        '<div class="bar kcal"><i></i><b class="nums"></b>'+
+          '<b class="marquee" aria-hidden="true"><span>'+FAT_TEXT+'</span><span>'+FAT_TEXT+'</span></b>'+
+        '</div>'+
+        '<div class="bar pro"><i></i><b class="nums"></b>'+
+          '<b class="hit" aria-hidden="true">BIG MUSCLES!</b>'+
+        '</div>'+
+      '</div>'+
+      '<div class="entries" id="ent-'+i+'" hidden></div>';
+    list.appendChild(row);
+
+    [['.add:not(.pro)', state.entries], ['.add.pro', state.protein]].forEach(([sel, bucket])=>{
+      const el = row.querySelector(sel);
+      const commit = ()=>{
+        const v = parseAmount(el.value);
+        el.value = '';
+        if(v === null || v === 0) return;
+        bucket[i].push(v);
+        save(); render();
+      };
+      el.addEventListener('keydown', ev=>{
+        if(ev.key === 'Enter' || ev.keyCode === 13){ ev.preventDefault(); commit(); }
+      });
+      el.addEventListener('blur', commit);
+      el.addEventListener('focus', ()=>{
+        setTimeout(()=>{
+          try{ row.scrollIntoView({ block:'center', behavior:'smooth' }); }catch(e){ row.scrollIntoView(); }
+        }, 300);
+      });
+    });
+
+    row.querySelector('.bubble').addEventListener('click', ()=>{
+      open.has(i) ? open.delete(i) : open.add(i);
+      render();
+    });
+  });
+}
+
+function chip(value, label, isPro, onRemove){
+  const c = document.createElement('button');
+  c.type = 'button';
+  c.className = 'chip' + (isPro ? ' pro' : '');
+  c.setAttribute('aria-label', 'Delete entry ' + value + ' ' + label);
+  c.innerHTML = '<b>'+value+(isPro ? ' g' : '')+'</b><span>&times;</span>';
+  c.addEventListener('click', onRemove);
+  return c;
+}
+
+function renderFood(){
+  let totalEaten = 0, totalLimit = 0, totalProtein = 0;
+  DAYS.forEach((name,i)=>{
+    const row = document.querySelector('#list .row[data-day="'+i+'"]');
+    const lim = state.limits[i], ate = eaten(i), left = lim - ate;
+    const goal = state.proteinGoal, pro = protein(i);
+    totalEaten += ate; totalLimit += lim; totalProtein += pro;
+
+    const dur = climbDuration(shown[i], left);
+    showNumber(row.querySelector('.bubble .big'), i, left, dur);
+    row.querySelector('.bubble .of').textContent = ate + '/' + lim;
+    row.classList.toggle('is-over', left < 0);
+    row.classList.toggle('is-swole', goal > 0 && pro >= goal);
+
+    const kcalFill = row.querySelector('.bar.kcal i');
+    kcalFill.style.transitionDuration = (dur / 1000) + 's';
+    kcalFill.style.width = Math.min(100, lim > 0 ? (ate/lim)*100 : 0) + '%';
+    row.querySelector('.bar.kcal .nums').textContent = state.entries[i]
+      .filter(v => v > 0)
+      .map((v,k) => k === 0 ? String(v) : '+ ' + v)
+      .join(' ');
+
+    row.querySelector('.bar.pro i').style.width =
+      Math.min(100, goal > 0 ? (pro/goal)*100 : 0) + '%';
+    row.querySelector('.bar.pro .nums').textContent = pro + ' / ' + goal + ' g';
+
+    const ent = row.querySelector('.entries');
+    ent.hidden = !open.has(i);
+    if(!ent.hidden){
+      ent.textContent = '';
+      if(state.entries[i].length === 0 && state.protein[i].length === 0){
+        const p = document.createElement('div');
+        p.className = 'none';
+        p.textContent = 'Nothing logged yet.';
+        ent.appendChild(p);
+      }
+      state.entries[i].forEach((v,j)=>{
+        ent.appendChild(chip(v, 'kcal', false, ()=>{ state.entries[i].splice(j,1); save(); render(); }));
+      });
+      state.protein[i].forEach((v,j)=>{
+        ent.appendChild(chip(v, 'g protein', true, ()=>{ state.protein[i].splice(j,1); save(); render(); }));
+      });
+    }
+  });
+  return { totalEaten, totalLimit, totalProtein };
+}
+
+/* ---------- gym screen: an accordion of training days ---------- */
+const CHEVRON = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const GRIP = '<svg width="14" height="18" viewBox="0 0 14 18" aria-hidden="true"><g fill="currentColor"><circle cx="4" cy="4" r="1.7"/><circle cx="10" cy="4" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="14" r="1.7"/><circle cx="10" cy="14" r="1.7"/></g></svg>';
+const UNFOLD_MS = 280;
+let editingEx = null;    /* the one exercise whose details are open */
+let deleteArmed = null;  /* the exercise waiting for its second "delete" tap */
+let deleteTimer = null;
+let animateDays = false; /* set for the one render that follows a tap on a day bar */
+
+function buildGym(){
+  const list = document.getElementById('gymlist');
+  list.textContent = '';
+  DAYS.forEach((name,i)=>{
+    const day = document.createElement('div');
+    day.className = 'gday';
+    day.dataset.day = i;
+    day.innerHTML =
+      '<button class="ghead" type="button" aria-expanded="false">'+
+        '<span class="gname">'+LONGDAYS[i]+'</span>'+
+        '<span class="chev">'+CHEVRON+'</span>'+
+      '</button>'+
+      '<div class="gbody" hidden>'+
+        '<div class="exlist"></div>'+
+        '<button class="act addex" type="button">+ Add exercise</button>'+
+      '</div>';
+    day.querySelector('.ghead').addEventListener('click', ()=>{
+      if(performance.now() - swipeEndedAt < 350) return;   /* a drag that ended here is not a tap */
+      dayOpen = dayOpen === i ? null : i;
+      editingEx = null;
+      animateDays = true;
+      renderGym();
+      animateDays = false;
+    });
+    day.querySelector('.addex').addEventListener('click', ()=>{
+      const ex = cleanExercise({ n:'New exercise' });
+      state.gym.ex[i].push(ex);
+      editingEx = ex;
+      save(); render();
+      revealEditor(day);
+    });
+    list.appendChild(day);
+  });
+  const empty = document.createElement('div');
+  empty.className = 'gymempty';
+  empty.id = 'gymempty';
+  empty.textContent = 'No exercise days set';
+  list.appendChild(empty);
+}
+
+/* Slides a day's list open or shut by animating its height. */
+function setBody(day, open, animate){
+  const body = day.querySelector('.gbody');
+  if(body.classList.contains('anim')) return;   /* let a running slide finish */
+  const shown = !body.hidden;
+  if(open === shown) return;
+  if(!animate){ body.hidden = !open; return; }
+  if(open){
+    body.hidden = false;
+    const h = body.scrollHeight;
+    body.style.height = '0px';
+    body.style.opacity = '0';
+    void body.offsetHeight;
+    body.classList.add('anim');
+    body.style.height = h + 'px';
+    body.style.opacity = '1';
+  }else{
+    body.style.height = body.scrollHeight + 'px';
+    void body.offsetHeight;
+    body.classList.add('anim');
+    body.style.height = '0px';
+    body.style.opacity = '0';
+  }
+  setTimeout(()=>{
+    body.classList.remove('anim');
+    body.style.height = '';
+    body.style.opacity = '';
+    if(!open) body.hidden = true;
+  }, UNFOLD_MS + 20);
+}
+
+function renderGym(){
+  const scroller = document.getElementById('gymlist');
+  const keepScroll = scroller.scrollTop;   /* re-rendering a card must not jump the list */
+  let done = 0, total = 0, trainingDays = 0;
+  DAYS.forEach((name,i)=>{
+    const day = document.querySelector('#gymlist .gday[data-day="'+i+'"]');
+    const trains = state.gym.days[i];
+    day.hidden = !trains;
+    if(!trains){ if(dayOpen === i) dayOpen = null; return; }
+    trainingDays++;
+    done += dayDone(i); total += daySets(i);
+    const isOpen = dayOpen === i;
+    day.classList.toggle('open', isOpen);
+    day.classList.toggle('is-today', i === today);
+    day.querySelector('.ghead').setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if(isOpen) renderDayBody(i, day);
+    setBody(day, isOpen, animateDays);
+  });
+  document.getElementById('gymempty').hidden = trainingDays > 0;
+  scroller.scrollTop = keepScroll;
+  return { done, total };
+}
+
+/* − [label / value] +  — the plates and the goals share this look */
+function boxStepper(label, value, onMinus, onPlus){
+  const row = document.createElement('div');
+  row.className = 'platerow';
+  row.innerHTML =
+    '<button class="step" type="button" aria-label="'+label+', less">&minus;</button>'+
+    '<div class="platebox"><span class="pl">'+label+'</span><span class="pn">'+value+'</span></div>'+
+    '<button class="step" type="button" aria-label="'+label+', more">+</button>';
+  const btns = row.querySelectorAll('.step');
+  btns[0].addEventListener('click', onMinus);
+  btns[1].addEventListener('click', onPlus);
+  return row;
+}
+
+/* A new weight is a new target, so the hit count starts over. */
+function changeLoad(ex, change){
+  const before = exTotal(ex);
+  change();
+  if(exTotal(ex) !== before) ex.done = 0;
+  save(); render();
+}
+
+/* A name too long for its line is cut off and rides back and forth, resting 2.5 s at each end. */
+function marquee(box){
+  const text = box.firstElementChild;
+  if(!text) return;
+  const over = text.scrollWidth - box.clientWidth;
+  if(over <= 2 || !text.animate) return;
+  const pause = 2500, travel = over / 32 * 1000, total = 2 * pause + 2 * travel;
+  text.animate([
+    { transform:'translateX(0)', offset:0 },
+    { transform:'translateX(0)', offset:pause / total },
+    { transform:'translateX(' + (-over) + 'px)', offset:(pause + travel) / total },
+    { transform:'translateX(' + (-over) + 'px)', offset:(2 * pause + travel) / total },
+    { transform:'translateX(0)', offset:1 }
+  ], { duration:total, iterations:Infinity, easing:'linear' });
+}
+
+/* Bring an opened editor fully into view — centred when it fits, top-aligned when it is taller. */
+function revealEditor(day){
+  requestAnimationFrame(()=>{
+    const card = day.querySelector('.ex.editing');
+    if(!card) return;
+    const fits = card.offsetHeight <= document.getElementById('gymlist').clientHeight;
+    try{ card.scrollIntoView({ block: fits ? 'center' : 'start', behavior:'smooth' }); }
+    catch(e){ card.scrollIntoView(!fits); }
+  });
+}
+
+/* The open day's exercises. */
+function renderDayBody(i, day){
+  const list = state.gym.ex[i];
+  const wrap = day.querySelector('.exlist');
+  wrap.textContent = '';
+
+  if(!list.length){
+    const p = document.createElement('div');
+    p.className = 'exempty';
+    p.textContent = 'No exercises yet.';
+    wrap.appendChild(p);
+    return;
+  }
+
+  list.forEach((ex, k)=>{
+    const isEditing = ex === editingEx;
+    const card = document.createElement('div');
+    card.className = 'ex' + (ex.done >= ex.sets ? ' full' : '') + (isEditing ? ' editing' : '');
+
+    /* line 1: grip · name · total weight */
+    const head = document.createElement('div');
+    head.className = 'exhead';
+    const shared = daysOf(ex);
+    head.innerHTML =
+      '<button class="grip" type="button" aria-label="Drag to reorder">'+GRIP+'</button>'+
+      '<span class="extitle"><span class="ttext"></span></span>'+
+      (shared.length > 1 ? '<span class="extag" title="Shared with these days">'+shared.map(d => DAYS[d]).join('\u2009·\u2009')+'</span>' : '')+
+      '<span class="exload">'+kg(exTotal(ex))+' kg</span>';
+    head.querySelector('.ttext').textContent = (k+1) + '. ' + ex.n;
+    wireGrip(head.querySelector('.grip'), i, k, card);
+    card.appendChild(head);
+
+    /* line 2: the target, or the nudge to go heavier once every set is hit · set boxes */
+    const meta = document.createElement('div');
+    meta.className = 'exmeta';
+    const hit = ex.done >= ex.sets;
+    const target = document.createElement('span');
+    target.className = 'extarget' + (hit ? ' hit' : '');
+    if(hit) target.textContent = 'Swole up! \u{1F4AA}';
+    else target.innerHTML = 'Target: <b>' + ex.reps + '</b> reps';
+    meta.appendChild(target);
+
+    const dots = document.createElement('div');
+    dots.className = 'dots';
+    for(let s = 0; s < ex.sets; s++){
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'dot' + (s < ex.done ? ' on' : '');
+      dot.setAttribute('aria-label', 'Set ' + (s+1) + (s < ex.done ? ' done, tap to undo' : ''));
+      dot.addEventListener('click', ()=>{
+        if(performance.now() - swipeEndedAt < 350) return;
+        ex.done = (ex.done === s + 1) ? s : s + 1;
+        save(); render();
+      });
+      dots.appendChild(dot);
+    }
+    meta.appendChild(dots);
+    card.appendChild(meta);
+
+    /* tap the card to open or close its details — the set boxes, the grip and the editor keep their own taps */
+    card.addEventListener('click', e=>{
+      if(e.target.closest('.grip, .dot, .exedit')) return;
+      if(performance.now() - swipeEndedAt < 350) return;
+      editingEx = isEditing ? null : ex;
+      deleteArmed = null;
+      renderGym();
+      if(editingEx) revealEditor(day);
+    });
+
+    if(isEditing){
+      const ed = document.createElement('div');
+      ed.className = 'exedit';
+
+      const nameEl = document.createElement('input');
+      nameEl.className = 'exname';
+      nameEl.type = 'text';
+      nameEl.value = ex.n;
+      nameEl.setAttribute('aria-label', 'Exercise name');
+      nameEl.addEventListener('change', ()=>{
+        ex.n = nameEl.value.trim() || 'Exercise';
+        save(); render();
+      });
+      ed.appendChild(nameEl);
+
+      /* the days this same exercise is on — tap a day to add it there or take it off */
+      const daysRow = document.createElement('div');
+      daysRow.className = 'exdays';
+      const onDays = daysOf(ex);
+      DAYS.forEach((name, d)=>{
+        if(!state.gym.days[d]) return;
+        const on = onDays.includes(d);
+        const last = on && onDays.length === 1;   /* the last day can't be switched off — that's Delete */
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'daychip' + (last ? ' last' : '');
+        chip.textContent = name;
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+        chip.setAttribute('aria-label', (on ? 'On ' : 'Add to ') + LONGDAYS[d]);
+        chip.addEventListener('click', ()=>{
+          if(last) return;
+          const listD = state.gym.ex[d];
+          if(on){
+            listD.splice(listD.indexOf(ex), 1);
+            if(d === i) editingEx = null;   /* it just left the open day */
+          }else{
+            listD.push(ex);
+          }
+          save(); render();
+        });
+        daysRow.appendChild(chip);
+      });
+      ed.appendChild(daysRow);
+
+      const bars = document.createElement('div');
+      bars.className = 'barpick';
+      [['none','None'], ['1h','1H'], ['dual','Dual 1H'], ['2h','2H']].forEach(([val,label])=>{
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'barbtn';
+        b.setAttribute('aria-pressed', ex.bar === val ? 'true' : 'false');
+        b.textContent = label;
+        b.addEventListener('click', ()=> changeLoad(ex, ()=>{ ex.bar = val; }));
+        bars.appendChild(b);
+      });
+      ed.appendChild(bars);
+
+      /* plates per side, 2 x 2, with the steppers outside each box */
+      const plates = document.createElement('div');
+      plates.className = 'plates';
+      PLATES.forEach((p, pi)=>{
+        plates.appendChild(boxStepper(kg(p) + ' kg', ex.c[pi],
+          ()=> changeLoad(ex, ()=>{ ex.c[pi] = Math.max(0, ex.c[pi] - 1); }),
+          ()=> changeLoad(ex, ()=>{ ex.c[pi] = Math.min(20, ex.c[pi] + 1); })));
+      });
+      ed.appendChild(plates);
+
+      const goals = document.createElement('div');
+      goals.className = 'plates';
+      goals.append(
+        boxStepper('Target reps', ex.reps,
+          ()=>{ ex.reps = Math.max(1, ex.reps - 1); save(); render(); },
+          ()=>{ ex.reps = Math.min(99, ex.reps + 1); save(); render(); }),
+        boxStepper('Times to hit', ex.sets,
+          ()=>{ ex.sets = Math.max(1, ex.sets - 1); ex.done = Math.min(ex.done, ex.sets); save(); render(); },
+          ()=>{ ex.sets = Math.min(5, ex.sets + 1); save(); render(); }));
+      ed.appendChild(goals);
+
+      /* two taps to delete, so a stray tap never loses an exercise */
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'delbtn' + (deleteArmed === ex ? ' armed' : '');
+      del.textContent = deleteArmed === ex
+        ? (daysOf(ex).length > 1 ? 'Tap again — deletes on all days' : 'Tap again to delete')
+        : 'Delete exercise';
+      del.addEventListener('click', ()=>{
+        clearTimeout(deleteTimer);
+        if(deleteArmed !== ex){
+          deleteArmed = ex;
+          deleteTimer = setTimeout(()=>{ deleteArmed = null; renderGym(); }, 3500);
+          renderGym();
+          return;
+        }
+        deleteArmed = null;
+        editingEx = null;
+        state.gym.ex.forEach(L => { const at = L.indexOf(ex); if(at >= 0) L.splice(at, 1); });
+        save(); render();
+      });
+      const done = document.createElement('button');
+      done.type = 'button';
+      done.className = 'donebtn';
+      done.textContent = 'Done';
+      done.addEventListener('click', ()=>{
+        editingEx = null;
+        deleteArmed = null;
+        renderGym();
+      });
+      const foot = document.createElement('div');
+      foot.className = 'edfoot';
+      foot.append(del, done);
+      ed.appendChild(foot);
+
+      card.appendChild(ed);
+    }
+
+    wrap.appendChild(card);
+  });
+
+  /* names can only be measured once the list is on screen */
+  requestAnimationFrame(()=> wrap.querySelectorAll('.extitle').forEach(marquee));
+}
+
+/* ---------- drag to reorder, by the grip on each card ---------- */
+let reorder = null;
+
+function gripDown(y, dayIdx, from, card){
+  const wrap = card.parentElement;
+  const scroller = document.getElementById('gymlist');
+  const cards = [...wrap.querySelectorAll('.ex')];
+  const origin = wrap.getBoundingClientRect().top;   /* positions within the list, which scrolls as one */
+  const slots = cards.map(c => { const r = c.getBoundingClientRect(); return { top: r.top - origin, h: r.height }; });
+  const gap = parseFloat(getComputedStyle(wrap).rowGap) || 9;
+  reorder = { day:dayIdx, from, to:from, card, cards, slots, scroller, gap,
+              startY:y, startScroll:scroller.scrollTop, lastY:y, timer:null };
+  card.classList.add('dragging');
+  cards.forEach(c => { if(c !== card) c.classList.add('shifting'); });
+  /* keep scrolling while the finger rests near an edge */
+  reorder.timer = setInterval(()=>{ if(reorder) edgeScroll(reorder.lastY); }, 16);
+}
+function edgeScroll(y){
+  const r = reorder, box = r.scroller.getBoundingClientRect();
+  let step = 0;
+  if(y < box.top + 44) step = -6; else if(y > box.bottom - 44) step = 6;
+  if(step){ r.scroller.scrollTop += step; layoutDrag(); }
+}
+function gripMove(y){
+  if(!reorder) return;
+  reorder.lastY = y;
+  layoutDrag();
+}
+function layoutDrag(){
+  const r = reorder;
+  const dy = (r.lastY - r.startY) + (r.scroller.scrollTop - r.startScroll);
+  r.card.style.transform = 'translateY(' + dy + 'px)';
+  const me = r.slots[r.from];
+  const centre = me.top + dy + me.h / 2;
+  let to = 0;
+  r.slots.forEach((s, idx)=>{ if(idx !== r.from && s.top + s.h / 2 < centre) to++; });
+  r.to = to;
+  const shift = me.h + r.gap;
+  r.cards.forEach((c, idx)=>{
+    if(idx === r.from) return;
+    let t = 0;
+    if(r.from < to && idx > r.from && idx <= to) t = -shift;
+    if(r.from > to && idx >= to && idx < r.from) t = shift;
+    c.style.transform = t ? 'translateY(' + t + 'px)' : '';
+  });
+}
+function gripUp(){
+  const r = reorder;
+  if(!r) return;
+  reorder = null;
+  clearInterval(r.timer);
+  const list = state.gym.ex[r.day];
+  if(r.to !== r.from){
+    list.splice(r.to, 0, list.splice(r.from, 1)[0]);
+    save();
+  }
+  render();
+}
+function wireGrip(grip, dayIdx, k, card){
+  grip.addEventListener('touchstart', e=>{
+    e.stopPropagation();   /* never start a screen swipe from the grip */
+    if(e.touches.length !== 1 || reorder) return;
+    gripDown(e.touches[0].clientY, dayIdx, k, card);
+  }, { passive:true });
+  grip.addEventListener('touchmove', e=>{
+    if(!reorder) return;
+    e.preventDefault();
+    gripMove(e.touches[0].clientY);
+  }, { passive:false });
+  grip.addEventListener('touchend', gripUp);
+  grip.addEventListener('touchcancel', gripUp);
+  grip.addEventListener('mousedown', e=>{
+    if(e.button !== 0 || reorder) return;
+    e.preventDefault();
+    gripDown(e.clientY, dayIdx, k, card);
+    const move = ev => gripMove(ev.clientY);
+    const up = ()=>{ window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); gripUp(); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  });
+}
+
+/* ---------- render ---------- */
+function render(){
+  const food = renderFood();
+  const gym = renderGym();
+  document.getElementById('weeksum').textContent = view === 'gym'
+    ? ''
+    : (state.showProtein
+        ? food.totalEaten + '/' + food.totalLimit + ' Kcal · ' + food.totalProtein + '\u{1F356}'
+        : food.totalEaten + ' / ' + food.totalLimit + ' Kcal');
+  const ta = document.getElementById('datatext');
+  if(document.activeElement !== ta) ta.value = exportData(dataScope);
+}
+
+/* ---------- view switching ---------- */
+function setView(next){
+  view = next;
+  document.body.classList.toggle('view-gym', view === 'gym');
+  document.getElementById('apptitle').textContent = view === 'gym' ? 'Swollio' : 'Fatty Ultra';
+  render();
+}
+
+/* Gallery-style swipe. Either direction goes to the other screen: it slides in from
+   whichever side the drag opens up, and follows the finger until release. */
+const track = document.getElementById('track');
+/* belt and braces for browsers without overflow:clip — the two screens never move by scrolling */
+track.addEventListener('scroll', ()=>{ if(track.scrollLeft || track.scrollTop){ track.scrollLeft = 0; track.scrollTop = 0; } });
+const screens = { food: document.getElementById('screen-food'), gym: document.getElementById('screen-gym') };
+const otherOf = v => v === 'food' ? 'gym' : 'food';
+let swipeEndedAt = 0;
+let drag = null;      /* {x, y, t, dx, axis} while a finger or the mouse is down */
+let sliding = false;  /* true while a release animation runs */
+
+function placeScreens(offset){
+  const w = track.clientWidth;
+  const cur = screens[view], oth = screens[otherOf(view)];
+  cur.classList.remove('anim'); oth.classList.remove('anim');
+  cur.style.transform = 'translateX(' + offset + 'px)';
+  oth.style.visibility = 'visible';
+  oth.style.transform = 'translateX(' + (offset < 0 ? offset + w : offset - w) + 'px)';
+}
+function settleScreens(){
+  const cur = screens[view], oth = screens[otherOf(view)];
+  cur.classList.remove('anim'); oth.classList.remove('anim');
+  cur.style.visibility = 'visible';
+  cur.style.transform = 'translateX(0px)';
+  oth.style.visibility = 'hidden';
+  oth.style.transform = 'translateX(100%)';
+}
+/* dir: -1 = moving left, +1 = moving right. */
+function release(dir, commit){
+  const w = track.clientWidth;
+  const cur = screens[view], oth = screens[otherOf(view)];
+  sliding = true;
+  void cur.offsetWidth;
+  cur.classList.add('anim'); oth.classList.add('anim');
+  if(commit){
+    cur.style.transform = 'translateX(' + (dir * w) + 'px)';
+    oth.style.transform = 'translateX(0px)';
+    setView(otherOf(view));
+  }else{
+    cur.style.transform = 'translateX(0px)';
+    oth.style.transform = 'translateX(' + (-dir * w) + 'px)';
+  }
+  setTimeout(()=>{ sliding = false; settleScreens(); }, 360);
+}
+/* For keys: park the other screen on the far side first, then slide. */
+function slideTo(dir){
+  if(sliding || drag) return;
+  const w = track.clientWidth;
+  const oth = screens[otherOf(view)];
+  oth.classList.remove('anim');
+  oth.style.visibility = 'visible';
+  oth.style.transform = 'translateX(' + (dir < 0 ? w : -w) + 'px)';
+  release(dir, true);
+}
+
+function startDrag(x, y, target, isMouse){
+  if(sliding || drag) return;
+  if(document.querySelector('.sheet:not([hidden])')) return;
+  if(x < 24 || x > window.innerWidth - 24) return;   /* leave the edges to Android's back gesture */
+  const tag = (target.tagName || '').toLowerCase();
+  if((tag === 'input' || tag === 'textarea') && (isMouse || target === document.activeElement)) return;
+  if(target.closest && target.closest('.grip')) return;   /* the grip reorders exercises */
+  drag = { x, y, t:performance.now(), dx:0, axis:null };
+}
+function moveDrag(x, y){
+  if(!drag) return;
+  const mx = x - drag.x, my = y - drag.y;
+  if(!drag.axis){
+    if(Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+    drag.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
+    if(drag.axis === 'y'){ drag = null; return; }
+  }
+  drag.dx = mx;
+  placeScreens(mx);
+}
+/* Decides on distance or flick speed. Also runs when the app around the page cancels the
+   touch, so a swipe that got that far still lands instead of freezing halfway. */
+function endDrag(){
+  if(!drag) return;
+  const d = drag;
+  drag = null;
+  if(d.axis !== 'x') return;
+  swipeEndedAt = performance.now();
+  const w = track.clientWidth;
+  const speed = Math.abs(d.dx) / Math.max(1, performance.now() - d.t);
+  release(d.dx < 0 ? -1 : 1, Math.abs(d.dx) > w * 0.28 || (speed > .45 && Math.abs(d.dx) > 30));
+}
+
+/* Finger: plain touch events — they keep arriving where pointer events get cancelled. */
+track.addEventListener('touchstart', e=>{
+  if(e.touches.length !== 1){ drag = null; return; }
+  const t = e.touches[0];
+  startDrag(t.clientX, t.clientY, e.target, false);
+}, { passive:true });
+track.addEventListener('touchmove', e=>{
+  if(!drag || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  moveDrag(t.clientX, t.clientY);
+}, { passive:true });
+track.addEventListener('touchend', endDrag, { passive:true });
+track.addEventListener('touchcancel', endDrag, { passive:true });
+
+/* Mouse on a computer. */
+track.addEventListener('pointerdown', e=>{
+  if(e.pointerType !== 'mouse' || e.button !== 0) return;
+  startDrag(e.clientX, e.clientY, e.target, true);
+});
+window.addEventListener('pointermove', e=>{ if(e.pointerType === 'mouse') moveDrag(e.clientX, e.clientY); });
+window.addEventListener('pointerup', e=>{ if(e.pointerType === 'mouse') endDrag(); });
+document.addEventListener('keydown', e=>{
+  if(e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if(document.querySelector('.sheet:not([hidden])')) return;
+  const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+  if(tag === 'input' || tag === 'textarea') return;
+  slideTo(e.key === 'ArrowLeft' ? -1 : 1);
+});
+/* Tapping the title switches too, as a fallback if a swipe ever gets eaten. */
+document.getElementById('apptitle').addEventListener('click', ()=> slideTo(view === 'food' ? -1 : 1));
+
+/* ---------- menu ---------- */
+const menu = document.getElementById('menu');
+const menuBtn = document.getElementById('menubtn');
+function setMenu(on){
+  menu.hidden = !on;
+  menuBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+}
+menuBtn.addEventListener('click', e=>{ e.stopPropagation(); setMenu(menu.hidden); });
+document.addEventListener('click', e=>{
+  if(!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+});
+
+/* ---------- sheets ---------- */
+function openSheet(id){
+  setMenu(false);
+  document.querySelectorAll('.sheet').forEach(s => s.hidden = true);
+  document.getElementById(id).hidden = false;
+}
+function closeSheets(){
+  document.querySelectorAll('.sheet').forEach(s => s.hidden = true);
+}
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeSheets));
+document.querySelectorAll('.sheet').forEach(s =>
+  s.addEventListener('click', e => { if(e.target === s) closeSheets(); })
+);
+document.addEventListener('keydown', e=>{
+  if(e.key !== 'Escape') return;
+  if(document.querySelector('.sheet:not([hidden])')) closeSheets();
+  else if(!menu.hidden) setMenu(false);
+});
+
+/* ---------- calorie goals ---------- */
+const goalGrid = document.getElementById('goalgrid');
+document.getElementById('opengoals').addEventListener('click', ()=>{
+  goalGrid.textContent = '';
+  DAYS.forEach((name,i)=>{
+    const wrap = document.createElement('div');
+    wrap.className = 'goal';
+    wrap.innerHTML =
+      '<label for="goal-'+i+'">'+name+'</label>'+
+      '<input id="goal-'+i+'" type="text" inputmode="numeric" value="'+state.limits[i]+'" aria-label="Daily limit '+name+'">';
+    goalGrid.appendChild(wrap);
+  });
+  document.getElementById('progoal').value = state.proteinGoal;
+  openSheet('sheet-goals');
+});
+document.getElementById('goalsave').addEventListener('click', ()=>{
+  DAYS.forEach((name,i)=>{
+    const v = parseAmount(document.getElementById('goal-'+i).value);
+    if(v !== null && v >= 0) state.limits[i] = v;
+  });
+  const pg = parseAmount(document.getElementById('progoal').value);
+  if(pg !== null && pg >= 0) state.proteinGoal = pg;
+  save(); render(); closeSheets();
+});
+
+/* ---------- exercise goals ---------- */
+const daysGrid = document.getElementById('daysgrid');
+let draftDays = null;
+document.getElementById('opengym').addEventListener('click', ()=>{
+  draftDays = state.gym.days.slice();
+  daysGrid.textContent = '';
+  DAYS.forEach((name,i)=>{
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'daychip';
+    b.textContent = name;
+    b.setAttribute('aria-pressed', draftDays[i] ? 'true' : 'false');
+    b.addEventListener('click', ()=>{
+      draftDays[i] = !draftDays[i];
+      b.setAttribute('aria-pressed', draftDays[i] ? 'true' : 'false');
+    });
+    daysGrid.appendChild(b);
+  });
+  document.getElementById('bar1h').value = kg(state.gym.bar1h);
+  document.getElementById('bar2h').value = kg(state.gym.bar2h);
+  openSheet('sheet-gym');
+});
+document.getElementById('gymsave').addEventListener('click', ()=>{
+  if(draftDays) state.gym.days = draftDays.slice();
+  const b1 = parseWeight(document.getElementById('bar1h').value);
+  const b2 = parseWeight(document.getElementById('bar2h').value);
+  if(b1 !== null && b1 >= 0) state.gym.bar1h = b1;
+  if(b2 !== null && b2 >= 0) state.gym.bar2h = b2;
+  save(); render(); closeSheets();
+});
+
+/* ---------- backgrounds ---------- */
+const bgHint = document.getElementById('bghint');
+const BG_SHADE = 'linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.2))';
+let bgUrl = { food:null, gym:null };
+let bgSame = false;
+
+function paint(el, url){
+  el.style.backgroundImage = url ? BG_SHADE + ', url("'+url+'")' : 'none';
+  el.style.backgroundSize = '100% 100%, auto 100%';
+  el.style.backgroundPosition = 'center center';
+  el.style.backgroundRepeat = 'no-repeat';
+}
+/* Each screen has its own layer; switching screens crossfades between them. */
+function applyBg(){
+  paint(document.getElementById('bglayer-food'), bgUrl.food);
+  paint(document.getElementById('bglayer-gym'), bgSame ? bgUrl.food : bgUrl.gym);
+  paint(document.getElementById('bgpreview-food'), bgUrl.food);
+  paint(document.getElementById('bgpreview-gym'), bgUrl.gym);
+  document.querySelectorAll('.samebg').forEach(c => { c.checked = bgSame; });
+}
+try{
+  bgUrl.food = localStorage.getItem(BG_KEY);
+  bgUrl.gym = localStorage.getItem(BG_KEY_GYM);
+  bgSame = localStorage.getItem(BG_SAME_KEY) === '1';
+}catch(e){}
+
+function storeBg(slot){
+  try{
+    const key = slot === 'gym' ? BG_KEY_GYM : BG_KEY;
+    if(bgUrl[slot]) localStorage.setItem(key, bgUrl[slot]);
+    else localStorage.removeItem(key);
+    return true;
+  }catch(e){ return false; }
+}
+
+function readFile(file){
+  return new Promise((res, rej)=>{
+    const r = new FileReader();
+    r.onload = ()=>res(String(r.result));
+    r.onerror = ()=>rej(new Error('read'));
+    r.readAsDataURL(file);
+  });
+}
+function loadImage(src){
+  return new Promise((res, rej)=>{
+    const im = new Image();
+    im.onload = ()=>res(im);
+    im.onerror = ()=>rej(new Error('decode'));
+    im.src = src;
+  });
+}
+function toJpeg(img, maxDim, quality){
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality);
+}
+/* Shrinks and rewrites quality until the image fits in storage. */
+async function prepareBg(file){
+  const raw = await readFile(file);
+  if(file.type === 'image/gif'){
+    return { url: raw, note: raw.length > BG_MAX_CHARS ? 'GIFs are not compressed, so this one is big and may not fit in storage.' : '' };
+  }
+  if(raw.length <= BG_MAX_CHARS) return { url: raw, note: '' };
+  const img = await loadImage(raw);
+  let maxDim = 1800, quality = .85, out = raw;
+  for(let i = 0; i < 10; i++){
+    out = toJpeg(img, maxDim, quality);
+    if(out.length <= BG_MAX_CHARS) break;
+    if(quality > .5) quality -= .12; else maxDim = Math.round(maxDim * .8);
+  }
+  return { url: out, note: 'Shrunk to ' + Math.round(out.length / 1366) + ' kB.' };
+}
+
+document.getElementById('openbg').addEventListener('click', ()=>{
+  bgHint.textContent = '';
+  applyBg();
+  openSheet('sheet-bg');
+});
+
+['food','gym'].forEach(slot=>{
+  document.getElementById('bgfile-' + slot).addEventListener('change', async e=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    bgHint.textContent = 'Working…';
+    try{
+      const result = await prepareBg(file);
+      bgUrl[slot] = result.url;
+      if(bgSame) bgUrl[slot === 'food' ? 'gym' : 'food'] = result.url;
+      applyBg();
+      let ok = storeBg(slot);
+      if(bgSame) ok = storeBg(slot === 'food' ? 'gym' : 'food') && ok;
+      bgHint.textContent = ok
+        ? (result.note || 'Set.')
+        : 'Shown, but still too big to store — it will be gone once you close the page.';
+    }catch(err){
+      bgHint.textContent = 'That file could not be loaded.';
+    }
+  });
+  document.querySelector('[data-clear="' + slot + '"]').addEventListener('click', ()=>{
+    bgUrl[slot] = null;
+    if(bgSame) bgUrl[slot === 'food' ? 'gym' : 'food'] = null;
+    document.getElementById('bgfile-' + slot).value = '';
+    storeBg(slot);
+    if(bgSame) storeBg(slot === 'food' ? 'gym' : 'food');
+    applyBg();
+    bgHint.textContent = 'Cleared.';
+  });
+});
+
+document.querySelectorAll('.samebg').forEach(box=>{
+  box.addEventListener('change', ()=>{
+    bgSame = box.checked;
+    try{ localStorage.setItem(BG_SAME_KEY, bgSame ? '1' : '0'); }catch(e){}
+    if(bgSame){
+      const from = box.dataset.from;
+      const other = from === 'food' ? 'gym' : 'food';
+      bgUrl[other] = bgUrl[from];
+      storeBg(other);
+      bgHint.textContent = 'Both screens now use the ' + (from === 'food' ? 'Fatty' : 'Swollio') + ' picture.';
+    }else{
+      bgHint.textContent = 'Each screen keeps its own picture again.';
+    }
+    applyBg();
+  });
+});
+
+/* ---------- protein on/off ---------- */
+const proteinBtn = document.getElementById('toggleprotein');
+let proteinTimer = null;
+function applyProteinMode(animate){
+  const on = state.showProtein;
+  proteinBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  clearTimeout(proteinTimer);
+  if(on){
+    document.body.classList.remove('protein-off');
+    if(animate) requestAnimationFrame(()=>document.body.classList.remove('protein-out'));
+    else document.body.classList.remove('protein-out');
+  }else{
+    document.body.classList.add('protein-out');
+    if(animate) proteinTimer = setTimeout(()=>document.body.classList.add('protein-off'), 380);
+    else document.body.classList.add('protein-off');
+  }
+}
+proteinBtn.addEventListener('click', ()=>{
+  state.showProtein = !state.showProtein;
+  applyProteinMode(true);
+  save(); render();
+});
+
+/* ---------- reset ---------- */
+const resetBtn = document.getElementById('reset');
+let armed = false, armTimer = null;
+resetBtn.addEventListener('click', ()=>{
+  if(!armed){
+    armed = true;
+    resetBtn.classList.add('armed');
+    resetBtn.textContent = 'Confirm reset';
+    armTimer = setTimeout(()=>{
+      armed = false; resetBtn.classList.remove('armed');
+      resetBtn.textContent = 'Reset Week';
+    }, 4000);
+    return;
+  }
+  clearTimeout(armTimer);
+  armed = false; resetBtn.classList.remove('armed');
+  resetBtn.textContent = 'Reset Week';
+  state.entries = blankWeek();
+  state.protein = blankWeek();
+  open.clear();
+  save(); render();
+});
+
+/* ---------- data ---------- */
+document.getElementById('opendata').addEventListener('click', ()=>{
+  document.getElementById('datahint').textContent = '';
+  render();
+  openSheet('sheet-data');
+});
+document.getElementById('copy').addEventListener('click', async ()=>{
+  const ta = document.getElementById('datatext');
+  const hint = document.getElementById('datahint');
+  try{
+    await navigator.clipboard.writeText(ta.value);
+    hint.textContent = 'Copied.';
+  }catch(e){
+    ta.focus(); ta.select();
+    hint.textContent = 'Selected — copy it by hand.';
+  }
+});
+let dataScope = 'both';
+const SCOPE_NAME = { both:'Fatty and Swollio', food:'Fatty', gym:'Swollio' };
+function exportData(scope){
+  const food = { limits:state.limits, entries:state.entries, proteinGoal:state.proteinGoal,
+                 protein:state.protein, showProtein:state.showProtein };
+  if(scope === 'food') return JSON.stringify(food);
+  if(scope === 'gym') return JSON.stringify({ gym:state.gym });
+  return JSON.stringify(Object.assign({}, food, { gym:state.gym }));
+}
+document.querySelectorAll('#datascope .barbtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    dataScope = btn.dataset.scope;
+    document.querySelectorAll('#datascope .barbtn').forEach(b=>
+      b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+    document.getElementById('datatext').value = exportData(dataScope);
+    document.getElementById('datahint').textContent = '';
+  });
+});
+
+/* Loads whatever the text holds of the chosen part, and leaves the other part alone.
+   A plain Fatty backup (limits + entries only) loads too. */
+document.getElementById('load').addEventListener('click', ()=>{
+  const hint = document.getElementById('datahint');
+  let d;
+  try{ d = JSON.parse(document.getElementById('datatext').value); }
+  catch(e){ hint.textContent = 'Could not read that — not valid JSON.'; return; }
+  if(!d || typeof d !== 'object'){ hint.textContent = 'Could not read that — not valid JSON.'; return; }
+
+  const wantFood = dataScope !== 'gym', wantGym = dataScope !== 'food';
+  const hasFood = 'limits' in d || 'entries' in d;
+  const hasGym = !!d.gym && typeof d.gym === 'object';
+  const loaded = [];
+
+  if(wantFood && hasFood){
+    const e = sevenLists(d.entries);
+    if(!Array.isArray(d.limits) || d.limits.length !== 7 || !e){
+      hint.textContent = 'The Fatty part does not match: it needs 7 limits and 7 days of entries.';
+      return;
+    }
+    state.limits = d.limits.map(n=>Math.max(0, Math.round(+n) || 0));
+    state.entries = e;
+    state.protein = sevenLists(d.protein) || blankWeek();
+    if(Number.isFinite(+d.proteinGoal)) state.proteinGoal = Math.max(0, Math.round(+d.proteinGoal));
+    if(typeof d.showProtein === 'boolean'){ state.showProtein = d.showProtein; applyProteinMode(false); }
+    shown.fill(null);
+    loaded.push('Fatty');
+  }
+  if(wantGym && hasGym){
+    state.gym = cleanGym(d.gym);
+    editingEx = null;
+    buildGym();
+    loaded.push('Swollio');
+  }
+  if(!loaded.length){
+    hint.textContent = 'That text has no ' + SCOPE_NAME[dataScope] + ' data.';
+    return;
+  }
+  save(); render();
+  hint.textContent = 'Loaded ' + loaded.join(' and ') + '.';
+});
+
+/* ---------- day rollover & keyboard ---------- */
+function refreshToday(){
+  const now = new Date().getDay();
+  if(now === today) return;
+  today = now;
+  document.querySelectorAll('#list .row').forEach(row=>{
+    row.classList.toggle('is-today', Number(row.dataset.day) === today);
+  });
+  renderGym();
+}
+setInterval(refreshToday, 30000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refreshToday(); });
+
+const vv = window.visualViewport;
+if(vv){
+  const fitViewport = ()=>{ document.body.style.height = Math.round(vv.height) + 'px'; };
+  vv.addEventListener('resize', fitViewport);
+  vv.addEventListener('scroll', fitViewport);
+  fitViewport();
+}
+
+load();
+if(state.gym.days[today]) dayOpen = today;   /* open on today's workout when there is one */
+applyProteinMode(false);
+buildFood();
+buildGym();
+applyBg();
+setView('food');
+settleScreens();
+</script>
+</body>
+</html>
